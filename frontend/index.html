@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>CDC Live Dashboard</title>
+  <style>
+    body { font-family: Arial; padding: 20px; }
+    input { padding: 10px; width: 300px; }
+    #results, #feed { margin-top: 20px; }
+    .item { border: 1px solid #ccc; padding: 10px; margin: 5px; }
+    .live { width: 10px; height: 10px; background: green; border-radius: 50%; display: inline-block; }
+  </style>
+</head>
+
+<body>
+
+<h2>🔍 Product Search</h2>
+<input data-testid="search-input" id="search" placeholder="Search product..." />
+
+<div data-testid="search-results" id="results"></div>
+
+<h2>📡 Live CDC Feed <span data-testid="live-indicator" class="live"></span></h2>
+<div data-testid="cdc-feed" id="feed"></div>
+
+<script>
+const results = document.getElementById("results");
+const feed = document.getElementById("feed");
+
+// 🔍 Search
+document.getElementById("search").addEventListener("input", async (e) => {
+  const query = e.target.value;
+
+  if (!query) return;
+
+  const res = await fetch(`http://localhost:7700/indexes/products/search`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ q: query })
+  });
+
+  const data = await res.json();
+
+  results.innerHTML = "";
+  data.hits.forEach(p => {
+    results.innerHTML += `
+      <div class="item">
+        <b>${p.name}</b><br/>
+        ₹${p.price}
+      </div>
+    `;
+  });
+});
+
+// 📡 Live feed (SSE)
+const evtSource = new EventSource("http://localhost:8000/api/cdc-stream");
+
+evtSource.onmessage = function(event) {
+  const data = JSON.parse(event.data);
+
+  feed.innerHTML =
+    `<div class="item">${data.operation} on ${data.table} at ${data.timestamp}</div>`
+    + feed.innerHTML;
+};
+</script>
+
+</body>
+</html>
